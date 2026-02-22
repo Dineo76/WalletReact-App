@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               Int     @id @default(autoincrement())
+  fullname         String
+  email            String  @unique
+  password         String
+  role             Role    @default(BIDDER)
+  registrationPaid Boolean @default(false)
+
+  wallet              Wallet?
+  // Transactions where this user is the primary owner
+  transactions        Transaction[] @relation("UserTransactions")
+  // Transactions where this user is the related party (e.g., bidder for auctioneer's fee)
+  relatedTransactions Transaction[] @relation("RelatedUserTransactions")
+}
+
+model Wallet {
+  id      Int   @id @default(autoincrement())
+  balance Float @default(0)
+
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Transaction {
+  id        Int             @id @default(autoincrement())
+  type      TransactionType
+  amount    Float
+  createdAt DateTime        @default(now())
+
+  // The user who owns this transaction (e.g., bidder for DEPOSIT, auctioneer for FEE)
+  userId Int
+  user   User @relation("UserTransactions", fields: [userId], references: [id])
+
+  // The related user (e.g., the bidder who caused a fee transaction in auctioneer's wallet)
+  relatedUserId Int?
+  relatedUser   User? @relation("RelatedUserTransactions", fields: [relatedUserId], references: [id])
+}
+
+enum Role {
+  BIDDER
+  AUCTIONER
+}
+
+enum TransactionType {
+  REGISTRATION
+  DEPOSIT
+  WITHDRAWAL
+  FEE
+}
